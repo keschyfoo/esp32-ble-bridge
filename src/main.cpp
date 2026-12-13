@@ -6,17 +6,22 @@
 //   - WebSocket server on port 81, see README.md for the message format.
 //   - Small HTTP status page on port 80.
 //   - Hold the BOOT button for 5 s to forget the WiFi settings.
+//   - Improv Wi-Fi over USB serial (115200), used by the web installer to set up WiFi right after flashing.
 //   - USB serial (115200): "WIFI <ssid><TAB><password>" stores WiFi credentials, "STATUS" prints the state.
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <ESPmDNS.h>
+#include <improv.h>
 #include <NimBLEDevice.h>
 #include <WebServer.h>
 #include <WebSocketsServer.h>
 #include <WiFi.h>
 #include <WiFiManager.h>
 
-#define FW_VERSION "1.0.0"
+// Release builds pass the version from the git tag: -DFW_VERSION=\"x.y.z\"
+#ifndef FW_VERSION
+#define FW_VERSION "0.8.0-dev"
+#endif
 #define WS_PORT 81
 #define BOOT_PIN 0
 
@@ -415,11 +420,119 @@ static void startServices() {
                 WiFi.localIP().toString().c_str());
 }
 
-// Debug/provisioning over USB serial: a line "WIFI <ssid><TAB><password>" stores the credentials and restarts.
+// ---------------------------------------------------------------------------------------------
+// Improv Wi-Fi (https://www.improv-wifi.com/serial/) and line commands over USB serial
+
+static void improvSend(improv::ImprovSerialType type, const uint8_t* data, size_t len) {
+  uint8_t header[9] = {'I', 'M', 'P', 'R', 'O', 'V', improv::IMPROV_SERIAL_VERSION, (uint8_t)type, (uint8_t)len};
+  uint8_t checksum = 0;
+  for (uint8_t b : header) checksum += b;
+  for (size_t i = 0; i < len; i++) checksum += data[i];
+  Serial.write(header, sizeof(header));
+  if (len > 0) Serial.write(data, len);
+  Serial.write(checksum);
+  Serial.write('\n');
+}
+
+static void improvSendState(improv::State state) {
+  uint8_t data = state;
+  improvSend(improv::TYPE_CURRENT_STATE, &data, 1);
+}
+
+static void improvSendError(improv::Error error) {
+  uint8_t data = error;
+  improvSend(improv::TYPE_ERROR_STATE, &data, 1);
+}
+
+static void improvSendResponse(const std::vector<uint8_t>& response) {
+  // build_rpc_response() appends a checksum byte that the serial framing does not use
+  improvSend(improv::TYPE_RPC_RESPONSE, response.data(), response.size() - 1);
+}
+
+static String deviceUrl() { return "http://" + WiFi.localIP().toString() + "/"; }
+
+
+// Connects to a new network and stores it. Returns true on success.
+static bool provisionWifi(const String& ssid, const String& pass) {
+  Serial.printf("[wifi] provisioning for \"%s\"\n", ssid.c_str());
+  if (wm.getConfigPortalActive()) wm.stopConfigPortal();
+  WiFi.mode(WIFI_STA);
+  WiFi.persistent(true);
+  WiFi.begin(ssid.c_str(), pass.c_str());
+  WiFi.persistent(false);
+  unsigned long start = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - start < 20000) delay(100);
+  bool ok = WiFi.status() == WL_CONNECTED;
+  Serial.printf("[wifi] provisioning %s\n", ok ? "OK" : "FAILED");
+  if (ok && !servicesStarted) startServices();
+  return ok;
+}
+
+static bool onImprovCommand(improv::ImprovCommand cmd) {
+  switch (cmd.command) {
+    case improv::GET_CURRENT_STATE:
+      if (WiFi.status() == WL_CONNECTED) {
+        improvSendState(improv::STATE_PROVISIONED);
+        improvSendResponse(improv::build_rpc_response(improv::GET_CURRENT_STATE, std::vector<String>{deviceUrl()}));
+      } else {
+        improvSendState(improv::STATE_AUTHORIZED);
+      }
+      break;
+    case improv::GET_DEVICE_INFO:
+      improvSendResponse(improv::build_rpc_response(
+          improv::GET_DEVICE_INFO, std::vector<String>{"PixelBridge", FW_VERSION, "ESP32", hostName}));
+      break;
+    case improv::GET_WIFI_NETWORKS: {
+      int n = WiFi.scanNetworks();
+      for (int i = 0; i < n; i++) {
+        improvSendResponse(improv::build_rpc_response(
+            improv::GET_WIFI_NETWORKS,
+            std::vector<String>{WiFi.SSID(i), String(WiFi.RSSI(i)),
+                                WiFi.encryptionType(i) == WIFI_AUTH_OPEN ? "NO" : "YES"}));
+      }
+      WiFi.scanDelete();
+      improvSendResponse(improv::build_rpc_response(improv::GET_WIFI_NETWORKS, std::vector<String>{}));
+      break;
+    }
+    case improv::WIFI_SETTINGS: {
+      if (cmd.ssid.empty()) {
+        improvSendError(improv::ERROR_INVALID_RPC);
+        break;
+      }
+      improvSendState(improv::STATE_PROVISIONING);
+      if (provisionWifi(cmd.ssid.c_str(), cmd.password.c_str())) {
+        improvSendState(improv::STATE_PROVISIONED);
+        improvSendResponse(improv::build_rpc_response(improv::WIFI_SETTINGS, std::vector<String>{deviceUrl()}));
+      } else {
+        improvSendError(improv::ERROR_UNABLE_TO_CONNECT);
+        improvSendState(improv::STATE_AUTHORIZED);
+      }
+      break;
+    }
+    default:
+      improvSendError(improv::ERROR_UNKNOWN_RPC);
+      break;
+  }
+  return false;  // packet handled, reset the parser
+}
+
+static void onImprovError(improv::Error error) { improvSendError(error); }
+
+// Every byte goes to both parsers: Improv packets and text lines ("WIFI <ssid><TAB><password>", "STATUS").
 static void checkSerial() {
+  static uint8_t improvBuf[256];
+  static size_t improvPos = 0;
   static String line;
   while (Serial.available()) {
-    char c = Serial.read();
+    uint8_t b = Serial.read();
+    if (improv::parse_improv_serial_byte(improvPos, b, improvBuf, onImprovCommand, onImprovError)) {
+      improvBuf[improvPos++] = b;
+      if (improvPos >= sizeof(improvBuf)) improvPos = 0;
+    } else {
+      improvPos = 0;
+    }
+
+    char c = (char)b;
     if (c == '\r') continue;
     if (c != '\n') {
       if (line.length() < 200) line += c;
@@ -427,19 +540,7 @@ static void checkSerial() {
     }
     if (line.startsWith("WIFI ")) {
       int tab = line.indexOf('\t');
-      if (tab > 5) {
-        String ssid = line.substring(5, tab);
-        String pass = line.substring(tab + 1);
-        Serial.printf("[wifi] serial provisioning for \"%s\"\n", ssid.c_str());
-        if (wm.getConfigPortalActive()) wm.stopConfigPortal();
-        WiFi.persistent(true);
-        WiFi.begin(ssid.c_str(), pass.c_str());
-        unsigned long start = millis();
-        while (WiFi.status() != WL_CONNECTED && millis() - start < 20000) delay(100);
-        Serial.printf("[wifi] %s, restarting\n", WiFi.status() == WL_CONNECTED ? "OK" : "FAILED");
-        delay(300);
-        ESP.restart();
-      }
+      if (tab > 5) provisionWifi(line.substring(5, tab), line.substring(tab + 1));
     } else if (line == "STATUS") {
       Serial.printf("[status] wifi=%d ip=%s ble=%s\n", WiFi.status(), WiFi.localIP().toString().c_str(),
                     bleConnected() ? connectedAddr.c_str() : "-");

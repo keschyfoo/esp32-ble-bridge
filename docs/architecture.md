@@ -32,8 +32,9 @@ flowchart LR
 3. `loop()` keeps calling `wm.process()` until WiFi is connected, then calls `startServices()` once:
    mDNS, NimBLE, WebSocket server, HTTP server.
 
-WiFi credentials can also arrive over USB serial (`checkSerial()`), which stops the portal, stores them with
-`WiFi.persistent(true)` and restarts.
+WiFi credentials can also arrive over USB serial (`checkSerial()`), either as Improv Wi-Fi packets (web installer)
+or as a `WIFI` line. `provisionWifi()` stops the portal, connects, stores the credentials with
+`WiFi.persistent(true)` and calls `startServices()` if needed; no restart.
 
 ## Threading
 

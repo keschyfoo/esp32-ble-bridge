@@ -18,7 +18,11 @@ All code lives in `src/main.cpp`. Read [docs/architecture.md](docs/architecture.
 pio run                  # build
 pio run -t upload        # flash (add --upload-port /dev/cu.usbserial-XXXX if needed)
 pio device monitor       # serial log, 115200 baud
+scripts/build-release.sh 0.8.0   # release files in dist/ (factory image at 0x0, app image at 0x10000)
 ```
+
+Releases are built by `.github/workflows/build.yml` when a tag `v*` is pushed: GitHub release plus the web
+installer on GitHub Pages (`installer/index.html`). See [docs/development.md](docs/development.md#release-builds).
 
 PlatformIO may live in a virtualenv (e.g. `~/.venvs/pio/bin/pio`); use whichever `pio` is on the machine.
 
@@ -33,6 +37,8 @@ PlatformIO may live in a virtualenv (e.g. `~/.venvs/pio/bin/pio`); use whichever
 - **Do not touch the WebSocket server from NimBLE callbacks.** They run on the NimBLE host task; queue data
   (`notifyQueue`) or set flags (`bleDropped`) and handle them in `loop()`.
 - **Writes must stay in order.** BLE operations run synchronously in `loop()`; do not move them to other tasks.
+- **Serial is shared:** log output, Improv packets and line commands use the same port. Improv clients skip
+  non-packet bytes, so keep logging, but never print binary data there.
 - **Keep the bridge generic.** No iDotMatrix commands in the firmware. Display logic belongs in the client.
 
 ## Protocol changes
@@ -42,7 +48,8 @@ The protocol is a contract with `pixel-webui`. When you change it:
 1. Stay backward compatible where possible (add fields and ops rather than changing them).
 2. Update [docs/protocol.md](docs/protocol.md) and the summary in [README.md](README.md).
 3. Update `EspTransport` in `../pixel-webui/app/esp_transport.py` in the same change if needed.
-4. Bump `FW_VERSION` in `src/main.cpp`.
+4. Release a new version (tag `vX.Y.Z`); the tag sets `FW_VERSION`. Bump the `0.8.0-dev` default in
+   `src/main.cpp` when the minor version changes.
 
 ## Verifying a change
 
@@ -65,4 +72,4 @@ Opening the serial port resets the board; allow a few seconds before connecting 
 ## Security
 
 The bridge has no authentication and is meant for a home network. Never commit WiFi credentials; they are
-entered through the setup portal or over USB serial.
+entered through the web installer (Improv), the setup portal or USB serial.

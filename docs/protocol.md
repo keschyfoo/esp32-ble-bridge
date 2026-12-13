@@ -7,7 +7,7 @@
 On connect the bridge sends a `hello` with its status:
 
 ```json
-{"ev":"hello","fw":"1.0.0","host":"pixelbridge-1c08","ip":"192.168.1.50","wifi_rssi":-38,
+{"ev":"hello","fw":"0.8.0","host":"pixelbridge-1c08","ip":"192.168.1.50","wifi_rssi":-38,
  "ble":"disconnected","heap":124848,"uptime_s":7}
 ```
 
@@ -20,7 +20,7 @@ The bridge sends WebSocket pings every 15 s and drops a client after two missed 
 {"op":"status"}
 ```
 ```json
-{"ev":"status","fw":"1.0.0","host":"pixelbridge-1c08","ip":"192.168.1.50","wifi_rssi":-38,
+{"ev":"status","fw":"0.8.0","host":"pixelbridge-1c08","ip":"192.168.1.50","wifi_rssi":-38,
  "ble":"connected","addr":"b7:50:15:0b:69:39","name":"IDM-0B6939","mtu":517,"interval_ms":15,
  "heap":126912,"uptime_s":13}
 ```

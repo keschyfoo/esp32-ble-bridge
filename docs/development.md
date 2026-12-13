@@ -27,7 +27,7 @@ attaches or detaches.
 
 | Line | Effect |
 |------|--------|
-| `WIFI <ssid><TAB><password>` | Stores the WiFi credentials and restarts |
+| `WIFI <ssid><TAB><password>` | Connects to the network and stores it; services start without a restart |
 | `STATUS` | Prints WiFi state, IP and the connected display |
 
 Example from a script (pyserial):
@@ -39,10 +39,54 @@ time.sleep(2)  # the port open reset the board
 s.write(b"WIFI MyNetwork\tsecret\n")
 ```
 
+## Improv Wi-Fi
+
+The firmware speaks [Improv Wi-Fi over serial](https://www.improv-wifi.com/serial/) on the same port as the log.
+The web installer uses it to send the WiFi credentials right after flashing; Home Assistant and other Improv clients
+work too. `checkSerial()` feeds every byte both to the Improv parser and to the line commands above.
+
+| Command | Answer |
+|---------|--------|
+| Get current state | `AUTHORIZED`, or `PROVISIONED` plus `http://<ip>/` |
+| Get device info | `PixelBridge`, firmware version, `ESP32`, host name |
+| Scan WiFi networks | one response per network (SSID, RSSI, secured), then an empty one |
+| Send WiFi settings | `PROVISIONING`, then `PROVISIONED` plus `http://<ip>/`, or error `UNABLE_TO_CONNECT` |
+
+## Version
+
+`FW_VERSION` defaults to `0.8.0-dev` in `src/main.cpp`. Release builds set it from the git tag through
+`PLATFORMIO_BUILD_FLAGS` (see `scripts/build-release.sh`).
+
+## Release builds
+
+```bash
+scripts/build-release.sh 0.8.0      # writes dist/: factory image, app image, SHA256SUMS.txt
+```
+
+The factory image merges bootloader (`0x1000`), partition table (`0x8000`), `boot_app0` (`0xe000`) and the app
+(`0x10000`) into one file that is flashed at `0x0` (flash mode `dio`, 40 MHz, 4 MB). It overwrites the NVS
+partition, so the WiFi settings are gone after flashing it.
+
+### Publishing a release
+
+[`.github/workflows/build.yml`](../.github/workflows/build.yml) builds every push and pull request (firmware files
+as a workflow artifact). Pushing a tag `v*` also:
+
+1. creates a GitHub release with the factory image, the app image and `SHA256SUMS.txt`;
+2. deploys the web installer (`installer/index.html`, a generated `manifest.json` and the factory image) to
+   GitHub Pages. The image has to be served from Pages because release downloads do not allow cross-origin
+   requests, which ESP Web Tools needs.
+
+```bash
+git tag v0.8.1 && git push origin v0.8.1
+```
+
+Pages must be set to "GitHub Actions" as the source (Settings → Pages).
+
 ## Serial log
 
 ```
-=== PixelBridge 1.0.0 ===
+=== PixelBridge 0.8.0 ===
 [wifi] connected: MyNetwork  ip=192.168.1.50  rssi=-38
 [ready] ws://192.168.1.50:81  http://192.168.1.50/
 [ws] client 0 connected from 192.168.1.20

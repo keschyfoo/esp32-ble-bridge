@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PixelBridge installer</title>
+  <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+  <style>
+    :root { color-scheme: light dark; --accent: #6d5dfc; }
+    body { font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 48px 20px;
+           display: flex; justify-content: center; background: Canvas; color: CanvasText; }
+    main { max-width: 640px; width: 100%; }
+    h1 { margin: 0 0 4px; font-size: 2rem; }
+    .version { opacity: .65; margin: 0 0 24px; }
+    .card { border: 1px solid color-mix(in srgb, CanvasText 15%, transparent); border-radius: 14px; padding: 20px 24px;
+            margin: 20px 0; }
+    ol { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
+    esp-web-install-button { --esp-tools-button-color: var(--accent); --esp-tools-button-border-radius: 10px; }
+    .unsupported, .not-allowed { color: #d9534f; }
+    code { background: color-mix(in srgb, CanvasText 10%, transparent); padding: 1px 5px; border-radius: 5px; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+<main>
+  <h1>PixelBridge</h1>
+  <p class="version">ESP32 BLE bridge for iDotMatrix pixel displays &middot; firmware __VERSION__</p>
+
+  <div class="card">
+    <ol>
+      <li>Connect the ESP32 to this computer with a USB data cable.</li>
+      <li>Click <b>Connect</b> and choose the serial port (often <code>CP210x</code> or <code>usbserial</code>).</li>
+      <li>Click <b>Install</b>. Flashing takes about a minute.</li>
+      <li>Enter your WiFi name and password when asked. The installer then shows the bridge address.</li>
+      <li>Put that IP address into <code>ESP_HOST</code> of
+        <a href="https://github.com/keschyfoo/pixel-webui">pixel-webui</a>.</li>
+    </ol>
+  </div>
+
+  <esp-web-install-button manifest="manifest.json">
+    <span slot="unsupported" class="unsupported">Your browser does not support Web Serial. Use Chrome or Edge on a
+      desktop computer.</span>
+    <span slot="not-allowed" class="not-allowed">Web Serial needs a secure (HTTPS) page.</span>
+  </esp-web-install-button>
+
+  <div class="card">
+    <p><b>Installing erases the stored WiFi settings.</b> The installer asks for them again right after flashing.
+      You can also skip that step and use the setup portal: join the WiFi <code>PixelBridge-XXXX</code> and open
+      <code>http://192.168.4.1</code>.</p>
+    <p>Prefer the command line? Download the <code>-factory.bin</code> from the
+      <a href="https://github.com/keschyfoo/esp32-ble-bridge/releases/latest">latest release</a> and run
+      <code>esptool.py --chip esp32 write_flash 0x0 pixelbridge-esp32-__VERSION__-factory.bin</code>.</p>
+    <p><a href="https://github.com/keschyfoo/esp32-ble-bridge">Source code and documentation</a></p>
+  </div>
+</main>
+</body>
+</html>

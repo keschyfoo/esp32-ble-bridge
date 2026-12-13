@@ -17,6 +17,18 @@ The app does not start. Seen with platform `espressif32` 9.x (Arduino core 4.x) 
 WiFi modem sleep was disabled. With WiFi and Bluetooth active at the same time it must stay on: do not call
 `WiFi.setSleep(false)`.
 
+## The web installer does not find the board or cannot install
+
+- Use Chrome or Edge on a desktop computer; Firefox and Safari have no Web Serial.
+- Close every other program that has the serial port open (`pio device monitor`, Arduino IDE, another tab).
+- Some boards need the BOOT button held while the installer connects.
+- On Linux, add your user to the `dialout` group.
+
+## The installer asks for WiFi but never finishes
+
+- The ESP32 only supports 2.4 GHz networks.
+- Check the password. A wrong one ends with "Unable to connect"; try again or skip and use the setup portal.
+
 ## The setup portal does not appear
 
 - The access point only opens when no stored WiFi works. Hold BOOT for 5 s to forget the stored WiFi.
