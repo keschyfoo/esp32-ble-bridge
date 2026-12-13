@@ -7,7 +7,7 @@ Instructions for coding agents working on this repository.
 ESP32 firmware (PlatformIO, Arduino framework) that bridges WiFi/WebSocket to Bluetooth LE for iDotMatrix pixel
 displays. The bridge is **protocol-agnostic**: it forwards raw GATT writes, reads and notifications and never
 interprets iDotMatrix commands. Its main client is the sibling project `pixel-webui`
-(`../pixel-webui/app/esp_transport.py`).
+(`app/esp_transport.py` in [pixel-webui](https://github.com/keschyfoo/pixel-webui), usually checked out next to this repo as `../pixel-webui`).
 
 All code lives in `src/main.cpp`. Read [docs/architecture.md](docs/architecture.md) before changing it, and
 [docs/protocol.md](docs/protocol.md) for the wire format.

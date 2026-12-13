@@ -74,7 +74,7 @@ There are no automated tests. To check a change:
 2. `curl http://<ip>/` must return the status JSON.
 3. Run the Python example from [protocol.md](protocol.md): `connected`, `subscribed`, an `ack` and a notification
    `05 00 02 02 01` must arrive, and the display must turn blue.
-4. For throughput, send a GIF through [pixel-webui](../../pixel-webui) and compare with about 7–8 KB/s.
+4. For throughput, send a GIF through [pixel-webui](https://github.com/keschyfoo/pixel-webui) and compare with about 7–8 KB/s.
 
 ## Partition table
 

@@ -8,7 +8,7 @@ Web UI ──WebSocket/WiFi──> ESP32 ──BLE──> iDotMatrix display (ID
 
 The bridge does not know the display protocol: it passes GATT writes, reads and notifications between WebSocket
 clients and the display, strictly in order. The display logic lives in the client, for example
-[pixel-webui](../pixel-webui).
+[pixel-webui](https://github.com/keschyfoo/pixel-webui).
 
 ## Features
 
