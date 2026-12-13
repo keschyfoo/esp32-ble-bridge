@@ -1,84 +1,84 @@
 # esp32-ble-bridge
 
-Firmware, die einen ESP32 zur WLAN↔Bluetooth-Brücke für iDotMatrix-Pixeldisplays macht.
-Der ESP32 kennt das Display-Protokoll nicht: Er reicht nur GATT-Writes, Reads und Notifications zwischen
-einem WebSocket-Client (z. B. [pixel-webui](../pixel-webui)) und dem Display durch.
+Firmware that turns an ESP32 into a WiFi ↔ Bluetooth bridge for iDotMatrix pixel displays.
+The ESP32 does not know the display protocol: it only passes GATT writes, reads and notifications between a
+WebSocket client (for example [pixel-webui](../pixel-webui)) and the display.
 
 ```
-Web-UI ──WebSocket/WLAN──> ESP32 ──BLE──> iDotMatrix (IDM-xxxxxx)
+Web UI ──WebSocket/WiFi──> ESP32 ──BLE──> iDotMatrix display (IDM-xxxxxx)
 ```
 
 ## Hardware
 
-- ESP32 (getestet: ESP32-WROOM, ESP32-D0WDQ6 rev 1.0, CP2102)
-- iDotMatrix-Display, getestet mit 64×64
+- ESP32 (tested: ESP32-WROOM, ESP32-D0WDQ6 rev 1.0 with a CP2102 USB serial chip)
+- iDotMatrix display (tested: 64×64)
 
-## Bauen & Flashen
+## Build & flash
 
-[PlatformIO](https://platformio.org/) installieren, dann:
+Install [PlatformIO](https://platformio.org/), then:
 
 ```bash
 pio run -t upload
 pio device monitor
 ```
 
-Die Plattform ist bewusst auf `espressif32 @ 6.9.0` (Arduino-Core 2.0.x) festgelegt: Neuere Plattformen
-(Arduino-Core 4.x) starten auf ESP32-Chips der Revision 1.0 nicht.
+The platform is pinned to `espressif32 @ 6.9.0` (Arduino core 2.0.x) on purpose: newer platforms
+(Arduino core 4.x) do not boot on ESP32 chips of revision 1.0.
 
-## WLAN einrichten
+## WiFi setup
 
-1. Nach dem ersten Flashen öffnet der ESP32 den Access Point **`PixelBridge-XXXX`**.
-2. Mit dem Handy verbinden, das Einrichtungsportal öffnet sich (sonst `http://192.168.4.1`).
-3. WLAN auswählen und Passwort eingeben – der ESP32 startet neu und verbindet sich.
+1. After the first flash the ESP32 opens the access point **`PixelBridge-XXXX`**.
+2. Connect to it with a phone; the setup portal opens (otherwise go to `http://192.168.4.1`).
+3. Pick your WiFi and enter the password. The ESP32 restarts and joins the network.
 
-Alternativ über USB-Seriell (115200 Baud): eine Zeile `WIFI <ssid><TAB><passwort>` speichert die Zugangsdaten.
-`STATUS` gibt den aktuellen Zustand aus.
+Alternatively over USB serial (115200 baud): the line `WIFI <ssid><TAB><password>` stores the credentials.
+`STATUS` prints the current state.
 
-**WLAN vergessen:** BOOT-Taste 5 Sekunden gedrückt halten.
+**Forget WiFi:** hold the BOOT button for 5 seconds.
 
-Die IP steht im seriellen Log (`[ready] ws://10.0.0.151:81 …`), in der Geräteliste des Routers oder unter
-`http://pixelbridge-xxxx.local/` (mDNS).
+The IP address is printed in the serial log (`[ready] ws://192.168.1.50:81 …`), shown in your router, and
+reachable as `http://pixelbridge-xxxx.local/` (mDNS).
 
-## Schnittstellen
+## Interfaces
 
-| Port | Was |
-|------|-----|
-| 80   | `GET /` – Status als JSON |
-| 81   | WebSocket – Steuerung |
+| Port | What |
+|------|------|
+| 80   | `GET /`: status as JSON |
+| 81   | WebSocket: control |
 
-### WebSocket-Protokoll
+### WebSocket protocol
 
-Beim Verbinden schickt der ESP32 `{"ev":"hello", ...status}`.
+On connect the ESP32 sends `{"ev":"hello", ...status}`.
 
-**Text-Nachrichten (JSON), Client → ESP32**
+**Text messages (JSON), client → ESP32**
 
-| Nachricht | Antwort |
-|-----------|---------|
+| Message | Reply |
+|---------|-------|
 | `{"op":"status"}` | `{"ev":"status","fw","host","ip","wifi_rssi","ble","addr","name","mtu","interval_ms","heap","uptime_s"}` |
 | `{"op":"scan","ms":4000}` | `{"ev":"scan","devices":[{"name","addr","rssi"}]}` |
-| `{"op":"connect","addr":""}` | `{"ev":"connected",...status}` – leere `addr`: das `IDM-*`-Display mit dem besten Signal |
+| `{"op":"connect","addr":""}` | `{"ev":"connected",...status}`. An empty `addr` picks the `IDM-*` display with the strongest signal. |
 | `{"op":"disconnect"}` | `{"ev":"disconnected"}` |
-| `{"op":"subscribe"}` | `{"ev":"subscribed"}` – Notifications von `0xFA03` werden weitergeleitet |
+| `{"op":"subscribe"}` | `{"ev":"subscribed"}`. Notifications of `0xFA03` are forwarded from now on. |
 | `{"op":"read","what":"data"\|"name","id":1}` | `{"ev":"read","id":1,"hex":"..."}` |
 | `{"op":"ping"}` | `{"ev":"pong"}` |
 
-Fehler: `{"ev":"error","op":"<op>","msg":"..."}`. Verliert der ESP32 die Verbindung zum Display, schickt er
-`{"ev":"disconnected"}` an alle Clients.
+Errors: `{"ev":"error","op":"<op>","msg":"..."}`. When the ESP32 loses the display, it sends
+`{"ev":"disconnected"}` to all clients.
 
-**Binär-Nachrichten**
+**Binary messages**
 
-| Richtung | Aufbau |
-|----------|--------|
-| Client → ESP32 | `[0x01 = write without response \| 0x02 = write with response][seq u16 big-endian][Nutzdaten]` an `0xFA02` |
-| ESP32 → Client | `{"ev":"ack","seq":n,"ok":true,"us":t}` (Text) – `us`: Dauer des BLE-Writes in µs |
-| ESP32 → Client | `[0x80][Nutzdaten]` – Notification des Displays |
+| Direction | Layout |
+|-----------|--------|
+| client → ESP32 | `[0x01 = write without response \| 0x02 = write with response][seq u16 big-endian][payload]`, written to `0xFA02` |
+| ESP32 → client | `{"ev":"ack","seq":n,"ok":true,"us":t}` (text). `us` is the duration of the BLE write in µs. |
+| ESP32 → client | `[0x80][payload]`: a notification of the display |
 
-Writes werden strikt in Reihenfolge ausgeführt; ein Client darf mehrere Writes senden, ohne auf die Acks zu
-warten (Pipelining).
+Writes are performed strictly in order. A client may send several writes without waiting for their acks
+(pipelining).
 
-## Hinweise
+## Notes
 
-- Laufen WLAN und Bluetooth gleichzeitig, muss der WLAN-Energiesparmodus aktiv bleiben (sonst bricht der
-  ESP32 ab). Das kostet pro WLAN-Round-Trip 30–100 ms – deshalb das Pipelining.
-- Es gibt keine Authentifizierung: Die Brücke ist für das Heimnetz gedacht.
-- Durchsatz mit dem 64×64-Display: etwa 7–8 KB/s (ein 220-KB-GIF in ~30 s).
+- While WiFi and Bluetooth run at the same time, WiFi power saving has to stay on (otherwise the ESP32 aborts).
+  That adds 30–100 ms to every WiFi round trip, which is why clients should pipeline writes.
+- There is no authentication: the bridge is meant for a home network.
+- Throughput with a 64×64 display: about 7–8 KB/s (a 220 KB GIF in about 30 s).
