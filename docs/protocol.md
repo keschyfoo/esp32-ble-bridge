@@ -21,7 +21,7 @@ The bridge sends WebSocket pings every 15 s and drops a client after two missed 
 ```
 ```json
 {"ev":"status","fw":"0.8.0","host":"pixelbridge-1c08","ip":"192.168.1.50","wifi_rssi":-38,
- "ble":"connected","addr":"b7:50:15:0b:69:39","name":"IDM-0B6939","mtu":517,"interval_ms":15,
+ "ble":"connected","addr":"c8:2e:47:5a:31:d4","name":"IDM-5A31D4","mtu":517,"interval_ms":15,
  "heap":126912,"uptime_s":13}
 ```
 `addr`, `name`, `mtu` and `interval_ms` are only present while a display is connected.
@@ -31,7 +31,7 @@ The bridge sends WebSocket pings every 15 s and drops a client after two missed 
 {"op":"scan","ms":4000}
 ```
 ```json
-{"ev":"scan","devices":[{"name":"IDM-0B6939","addr":"b7:50:15:0b:69:39","rssi":-66}]}
+{"ev":"scan","devices":[{"name":"IDM-5A31D4","addr":"c8:2e:47:5a:31:d4","rssi":-66}]}
 ```
 Only iDotMatrix displays are listed (name `IDM-*` or service `0x00FA`). Blocks the bridge for the scan time.
 

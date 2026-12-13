@@ -91,7 +91,7 @@ Pages must be set to "GitHub Actions" as the source (Settings → Pages).
 [ready] ws://192.168.1.50:81  http://192.168.1.50/
 [ws] client 0 connected from 192.168.1.20
 [ble] scanning for any IDM-*
-[ble] connecting to b7:50:15:0b:69:39 (IDM-0B6939, rssi -66)
+[ble] connecting to c8:2e:47:5a:31:d4 (IDM-5A31D4, rssi -66)
 [ble] connected, mtu 517, interval 15.00 ms, latency 0
 [ble] fa03 props: notify=1 indicate=0 read=0
 [ble] notify #1, 5 bytes
